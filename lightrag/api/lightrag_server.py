@@ -639,6 +639,11 @@ def create_app(args):
         """
         Create LLM model kwargs based on binding type.
         Uses lazy import for binding-specific options.
+
+        For OpenAI-compatible bindings, this passes through options like
+        extra_body, temperature, top_p etc. so they reach query-time LLM
+        calls (not just extraction). This is essential for models that
+        require extra_body parameters (e.g. Qwen3's enable_thinking flag).
         """
         if binding in ["lollms", "ollama"]:
             try:
@@ -650,6 +655,13 @@ def create_app(args):
                     "options": OllamaLLMOptions.options_dict(args),
                     "api_key": args.llm_binding_api_key,
                 }
+            except ImportError as e:
+                raise Exception(f"Failed to import {binding} options: {e}")
+        elif binding in ["openai", "azure_openai"]:
+            try:
+                from lightrag.llm.binding_options import OpenAILLMOptions
+
+                return OpenAILLMOptions.options_dict(args)
             except ImportError as e:
                 raise Exception(f"Failed to import {binding} options: {e}")
         return {}
